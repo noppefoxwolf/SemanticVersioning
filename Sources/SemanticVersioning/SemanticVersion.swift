@@ -3,14 +3,17 @@ public struct SemanticVersion: Codable, Sendable {
         self.major = major
         self.minor = minor
         self.patch = patch
-        self.preRelease = preRelease.flatMap { $0.isEmpty ? nil : PreRelease(identifier: $0) }
+        self.preRelease = preRelease.flatMap {
+            let parsed = PreRelease(identifier: $0)
+            return parsed.identifiers.isEmpty ? nil : parsed
+        }
         self.build = build.flatMap { $0.isEmpty ? nil : $0 }
     }
     
     public init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()
         let versionString = try container.decode(String.self)
-        self = try SemanticVersioningDecoder().decode(from: versionString)
+        self = try SemanticVersioningDecoder().decode(from: versionString, codingPath: decoder.codingPath)
     }
     
     public func encode(to encoder: any Encoder) throws {
@@ -62,6 +65,29 @@ extension SemanticVersion: Comparable {
         case (let lhsPreRelease?, let rhsPreRelease?):
             return lhsPreRelease < rhsPreRelease // 1.0.0-alpha < 1.0.0-alpha.1
         }
+    }
+}
+
+extension PreRelease: Equatable {
+    public static func == (lhs: PreRelease, rhs: PreRelease) -> Bool {
+        guard lhs.identifiers.count == rhs.identifiers.count else { return false }
+        for (lhsID, rhsID) in zip(lhs.identifiers, rhs.identifiers) {
+            let lhsIsNumeric = !lhsID.isEmpty && lhsID.allSatisfy(\.isASCIIDigit)
+            let rhsIsNumeric = !rhsID.isEmpty && rhsID.allSatisfy(\.isASCIIDigit)
+            switch (lhsIsNumeric, rhsIsNumeric) {
+            case (true, true):
+                if lhsID.drop(while: { $0 == "0" }) != rhsID.drop(while: { $0 == "0" }) {
+                    return false
+                }
+            case (false, false):
+                if lhsID != rhsID {
+                    return false
+                }
+            default:
+                return false
+            }
+        }
+        return true
     }
 }
 

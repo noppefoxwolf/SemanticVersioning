@@ -32,6 +32,10 @@ struct SemanticVersioningDecoderTests {
             ("1.0.0-x-y-z.--", ["x-y-z", "--"]),
             ("1.0.0-01a", ["01a"]),
             ("1.0.0--1", ["-1"]),
+            ("0.0.0-0", ["0"]),
+            ("1.0.0-0.0", ["0", "0"]),
+            ("1.0.0-0a", ["0a"]),
+            ("1.0.0---", ["--"]),
         ]
         for (versionString, expectedIdentifiers) in cases {
             let version = try SemanticVersioningDecoder().decode(from: versionString)
@@ -46,16 +50,30 @@ struct SemanticVersioningDecoderTests {
             ("1.0.0+20130313144700", "20130313144700"),
             ("1.0.0-beta+exp.sha.5114f85", "exp.sha.5114f85"),
             ("1.0.0+21AF26D3----117B344092BD", "21AF26D3----117B344092BD"),
+            ("1.0.0+00", "00"),
+            ("1.0.0+build-pre", "build-pre"),
         ]
         for (versionString, expectedBuild) in cases {
             let version = try SemanticVersioningDecoder().decode(from: versionString)
             #expect(version.build == expectedBuild)
         }
+        let buildWithHyphen = try SemanticVersioningDecoder().decode(from: "1.0.0+build-pre")
+        #expect(buildWithHyphen.preRelease == nil)
+        #expect(buildWithHyphen.build == "build-pre")
+    }
+
+    @Test
+    func testIntMaxVersion() throws {
+        let version = try SemanticVersioningDecoder().decode(from: "\(Int.max).\(Int.max).\(Int.max)")
+        #expect(version.major == Int.max)
+        #expect(version.minor == Int.max)
+        #expect(version.patch == Int.max)
     }
     
     @Test
     func testInvalidSemantics() throws {
         let invalidVersions = [
+            "",
             "v1.2.3",
             "1.0",
             "01.0.0",
@@ -76,15 +94,26 @@ struct SemanticVersioningDecoderTests {
             "1.0.0+a.",
             "1.0.0-a_b",
             "1.0.0+a_b",
+            "1.0.0-a b",
+            "1.0.0+a b",
+            "1.0.0-a\nb",
+            "1.0.0-a+b+c",
             "1.0.0-a１",
             "1.0.0+１",
             "1.0.1０",
             "99999999999999999999.0.0",
+            "0.99999999999999999999.0",
+            "0.0.99999999999999999999",
         ]
         let decoder = SemanticVersioningDecoder()
         for invalid in invalidVersions {
-            #expect(throws: Error.self, "Expected '\(invalid)' to fail decoding") {
-                try decoder.decode(from: invalid)
+            do {
+                _ = try decoder.decode(from: invalid)
+                Issue.record("Expected '\(invalid)' to fail decoding")
+            } catch DecodingError.dataCorrupted {
+                // expected
+            } catch {
+                Issue.record("Expected DecodingError.dataCorrupted for '\(invalid)', got \(error)")
             }
         }
     }

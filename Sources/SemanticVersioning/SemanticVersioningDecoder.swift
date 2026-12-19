@@ -3,7 +3,7 @@ import RegexBuilder
 // https://semver.org
 public struct SemanticVersioningDecoder: Sendable {
     public init() {}
-    public func decode(from string: String) throws -> SemanticVersion {
+    public func decode(from string: String, codingPath: [any CodingKey] = []) throws -> SemanticVersion {
         let majorReference = Reference<Int>()
         let minorReference = Reference<Int>()
         let patchReference = Reference<Int>()
@@ -107,9 +107,8 @@ public struct SemanticVersioningDecoder: Sendable {
         }
         
         guard let match = string.wholeMatch(of: regex) else {
-            throw DecodingError.valueNotFound(
-                SemanticVersion.self,
-                DecodingError.Context(codingPath: [], debugDescription: string)
+            throw DecodingError.dataCorrupted(
+                DecodingError.Context(codingPath: codingPath, debugDescription: "Invalid semantic version: \(string)")
             )
         }
         

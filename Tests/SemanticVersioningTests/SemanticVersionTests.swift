@@ -25,9 +25,21 @@ struct SemanticVersionTests {
         #expect(encodedJSON == json)
 
         let invalidJSON = ##"{"semanticVersion":"invalid"}"##
-        #expect(throws: DecodingError.self) {
-            try jsonDecoder.decode(Version.self, from: Data(invalidJSON.utf8))
+        do {
+            _ = try jsonDecoder.decode(Version.self, from: Data(invalidJSON.utf8))
+            Issue.record("Expected DecodingError.dataCorrupted")
+        } catch DecodingError.dataCorrupted(let context) {
+            #expect(context.codingPath.map(\.stringValue) == ["semanticVersion"])
+        } catch {
+            Issue.record("Expected DecodingError.dataCorrupted, got \(error)")
         }
+
+        // Round-trip without preRelease or build
+        let plainJSON = ##"{"semanticVersion":"0.0.0"}"##
+        let decodedPlain = try jsonDecoder.decode(Version.self, from: Data(plainJSON.utf8))
+        #expect(decodedPlain.semanticVersion == .zero)
+        let encodedPlain = try jsonEncoder.encode(decodedPlain)
+        #expect(String(data: encodedPlain, encoding: .utf8) == plainJSON)
     }
 
     @Test
@@ -206,6 +218,41 @@ struct SemanticVersionTests {
         #expect(!(plain < emptyPre))
         #expect(emptyPre.preRelease == nil)
         #expect(emptyPre.build == nil)
+
+        // Dot-only preRelease strings have no identifiers and should normalize to nil
+        let dotPre = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: ".")
+        let dotsPre = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "...")
+        #expect(dotPre.preRelease == nil)
+        #expect(dotsPre.preRelease == nil)
+        #expect(dotPre == plain)
+        #expect(!(dotPre < plain))
+        #expect(!(plain < dotPre))
+
+        // Comparable / Equatable consistency for leading-zero numeric pre-release identifiers
+        let leadingZero = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "01")
+        let normalOne = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "1")
+        #expect(!(leadingZero < normalOne))
+        #expect(!(normalOne < leadingZero))
+        #expect(leadingZero == normalOne)
+
+        // Numeric "0" pre-release boundary
+        let preZero = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "0")
+        let preOne = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "1")
+        #expect(preZero < preOne)
+        #expect(!(preOne < preZero))
+        #expect(!(preZero < preZero))
+        #expect(preZero == SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "0"))
+
+        // ASCII sort order: '-' < '0' < 'A' < 'Z' < 'a'
+        let asciiDash = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "-")
+        let ascii0a = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "0a")
+        let asciiUpperA = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "A")
+        let asciiUpperZ = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "Z")
+        let asciiLowerA = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "a")
+        #expect(asciiDash < ascii0a)
+        #expect(ascii0a < asciiUpperA)
+        #expect(asciiUpperA < asciiUpperZ)
+        #expect(asciiUpperZ < asciiLowerA)
     }
 
     @Test

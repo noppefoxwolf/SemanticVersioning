@@ -81,4 +81,18 @@ struct DistanceTests {
         let release = SemanticVersion(major: 1, minor: 0, patch: 0)
         #expect(pre.distance(to: release) == nil)
     }
+
+    @Test
+    func minorPrecedesPatch() {
+        let current = SemanticVersion(major: 1, minor: 0, patch: 0)
+        let target = SemanticVersion(major: 1, minor: 2, patch: 5)
+        #expect(current.distance(to: target) == .minor(2))
+    }
+
+    @Test
+    func buildMetadataIgnored() {
+        let v1 = SemanticVersion(major: 1, minor: 0, patch: 0, build: "001")
+        let v2 = SemanticVersion(major: 1, minor: 0, patch: 0, build: "002")
+        #expect(v1.distance(to: v2) == nil)
+    }
 }
