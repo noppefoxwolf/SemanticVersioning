@@ -3,8 +3,8 @@ public struct SemanticVersion: Codable, Sendable {
         self.major = major
         self.minor = minor
         self.patch = patch
-        self.preRelease = preRelease.map(PreRelease.init(identifier:))
-        self.build = build
+        self.preRelease = preRelease.flatMap { $0.isEmpty ? nil : PreRelease(identifier: $0) }
+        self.build = build.flatMap { $0.isEmpty ? nil : $0 }
     }
     
     public init(from decoder: any Decoder) throws {
@@ -70,21 +70,26 @@ extension PreRelease: Comparable {
         let lhsIDs = lhs.identifiers
         let rhsIDs = rhs.identifiers
         for (lhsID, rhsID) in zip(lhsIDs, rhsIDs) {
-            let lhsIntID = Int(lhsID)
-            let rhsIntID = Int(rhsID)
-            switch (lhsIntID, rhsIntID) {
-            case (.some, .none):
+            let lhsIsNumeric = !lhsID.isEmpty && lhsID.allSatisfy(\.isASCIIDigit)
+            let rhsIsNumeric = !rhsID.isEmpty && rhsID.allSatisfy(\.isASCIIDigit)
+            switch (lhsIsNumeric, rhsIsNumeric) {
+            case (true, false):
                 // 1.0.0-1 < 1.0.0-alpha
                 return true
-            case (.none, .some):
+            case (false, true):
                 // 1.0.0-alpha > 1.0.0-1
                 return false
-            case (.some(let lhsIntID), .some(let rhsIntID)):
-                // 1.0.0-1 < 1.0.0-2
-                if lhsIntID != rhsIntID {
-                    return lhsIntID < rhsIntID
+            case (true, true):
+                // 1.0.0-1 < 1.0.0-2 (compare numerically without Int overflow)
+                let lhsTrimmed = lhsID.drop(while: { $0 == "0" })
+                let rhsTrimmed = rhsID.drop(while: { $0 == "0" })
+                if lhsTrimmed.count != rhsTrimmed.count {
+                    return lhsTrimmed.count < rhsTrimmed.count
                 }
-            case (.none, .none):
+                if lhsTrimmed != rhsTrimmed {
+                    return lhsTrimmed < rhsTrimmed
+                }
+            case (false, false):
                 // 1.0.0-alpha < 1.0.0-beta
                 if lhsID != rhsID {
                     return lhsID < rhsID
@@ -92,6 +97,13 @@ extension PreRelease: Comparable {
             }
         }
         return lhsIDs.count < rhsIDs.count // 1.0.0-alpha < 1.0.0-alpha.1
+    }
+}
+
+private extension Character {
+    var isASCIIDigit: Bool {
+        guard let asciiValue else { return false }
+        return asciiValue >= 48 && asciiValue <= 57
     }
 }
 

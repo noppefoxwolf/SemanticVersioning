@@ -36,7 +36,7 @@ struct DistanceTests {
     }
     
     @Test
-    func path() {
+    func patch() {
         let currentVersion = SemanticVersion(
             major: 1,
             minor: 0,
@@ -73,5 +73,12 @@ struct DistanceTests {
         #expect(current.distance(to: SemanticVersion(major: 1, minor: 0, patch: 0)) == .major(-1))
         #expect(current.distance(to: SemanticVersion(major: 2, minor: 1, patch: 0)) == .minor(-2))
         #expect(current.distance(to: SemanticVersion(major: 2, minor: 3, patch: 1)) == .patch(-3))
+    }
+
+    @Test
+    func preReleaseIgnored() {
+        let pre = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "alpha")
+        let release = SemanticVersion(major: 1, minor: 0, patch: 0)
+        #expect(pre.distance(to: release) == nil)
     }
 }

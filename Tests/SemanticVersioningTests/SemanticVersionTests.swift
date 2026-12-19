@@ -14,11 +14,25 @@ struct SemanticVersionTests {
         let jsonDecoder = JSONDecoder()
         let decoded = try jsonDecoder.decode(Version.self, from: Data(json.utf8))
         #expect(decoded.semanticVersion.major == 1)
+        #expect(decoded.semanticVersion.minor == 2)
+        #expect(decoded.semanticVersion.patch == 0)
+        #expect(decoded.semanticVersion.preRelease?.identifiers == ["alpha", "11"])
+        #expect(decoded.semanticVersion.build == "feddcc")
         
         let jsonEncoder = JSONEncoder()
         let encoded = try jsonEncoder.encode(decoded)
         let encodedJSON = String(data: encoded, encoding: .utf8)!
         #expect(encodedJSON == json)
+
+        let invalidJSON = ##"{"semanticVersion":"invalid"}"##
+        #expect(throws: DecodingError.self) {
+            try jsonDecoder.decode(Version.self, from: Data(invalidJSON.utf8))
+        }
+    }
+
+    @Test
+    func testZero() {
+        #expect(SemanticVersion.zero == SemanticVersion(major: 0, minor: 0, patch: 0))
     }
     
     @Test
@@ -52,6 +66,9 @@ struct SemanticVersionTests {
             patch: 1
         )
 
+        #expect(v100 < v200)
+        #expect(v200 < v210)
+        #expect(v210 < v211)
         #expect(!(v211 < v210))
         #expect(!(v210 < v200))
         #expect(!(v200 < v100))
@@ -81,6 +98,9 @@ struct SemanticVersionTests {
             patch: 0
         )
         
+        #expect(v120 < v200)
+        #expect(v200 < v201)
+        #expect(v201 < v210)
         #expect(!(v210 < v201))
         #expect(!(v201 < v200))
         #expect(!(v200 < v120))
@@ -157,6 +177,35 @@ struct SemanticVersionTests {
 
         // Equal pre-releases are not less than each other
         #expect(!(alpha < alpha))
+
+        // Hyphen-prefixed identifiers are alphanumeric, not negative numbers
+        let zero = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "0")
+        let dash1 = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "-1")
+        let dash2 = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "-2")
+        let dashDash = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "--")
+        #expect(zero < dash1)
+        #expect(!(dash1 < zero))
+        #expect(dash1 < dash2)
+        #expect(!(dash2 < dash1))
+        #expect(dashDash < dash1)
+        #expect(!(dash1 < dashDash))
+
+        // Numeric identifiers larger than Int.max
+        let huge1 = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "99999999999999999999")
+        let huge2 = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "100000000000000000000")
+        #expect(huge1 < huge2)
+        #expect(!(huge2 < huge1))
+        #expect(huge2 < alpha)
+        #expect(!(alpha < huge2))
+
+        // Empty preRelease / build strings are normalized to nil
+        let emptyPre = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "", build: "")
+        let plain = SemanticVersion(major: 1, minor: 0, patch: 0)
+        #expect(emptyPre == plain)
+        #expect(!(emptyPre < plain))
+        #expect(!(plain < emptyPre))
+        #expect(emptyPre.preRelease == nil)
+        #expect(emptyPre.build == nil)
     }
 
     @Test

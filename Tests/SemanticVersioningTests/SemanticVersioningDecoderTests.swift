@@ -30,6 +30,8 @@ struct SemanticVersioningDecoderTests {
             ("1.0.0-0.3.7", ["0", "3", "7"]),
             ("1.0.0-x.7.z.92", ["x", "7", "z", "92"]),
             ("1.0.0-x-y-z.--", ["x-y-z", "--"]),
+            ("1.0.0-01a", ["01a"]),
+            ("1.0.0--1", ["-1"]),
         ]
         for (versionString, expectedIdentifiers) in cases {
             let version = try SemanticVersioningDecoder().decode(from: versionString)
@@ -57,13 +59,27 @@ struct SemanticVersioningDecoderTests {
             "v1.2.3",
             "1.0",
             "01.0.0",
+            "1.01.0",
+            "1.0.01",
+            "-1.0.0",
+            " 1.0.0",
+            "1.0.0 ",
+            "1.0.0\n",
             "1.0.0-01",
             "1.0.0-",
             "1.0.0+",
             "1.0.0-a..b",
+            "1.0.0-.a",
+            "1.0.0-a.",
+            "1.0.0+a..b",
+            "1.0.0+.a",
+            "1.0.0+a.",
+            "1.0.0-a_b",
+            "1.0.0+a_b",
             "1.0.0-a１",
             "1.0.0+１",
             "1.0.1０",
+            "99999999999999999999.0.0",
         ]
         let decoder = SemanticVersioningDecoder()
         for invalid in invalidVersions {
