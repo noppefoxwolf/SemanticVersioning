@@ -10,17 +10,18 @@ public struct SemanticVersioningDecoder: Sendable {
         let preReleaseReference = Reference<String?>()
         let buildReference = Reference<String?>()
         
+        let asciiDigit = ("0"..."9")
         let numericIdentifier = Regex {
             ChoiceOf {
                 "0"
                 Regex {
                     ("1"..."9")
-                    ZeroOrMore(.digit)
+                    ZeroOrMore(asciiDigit)
                 }
             }
         }
         let alphanumericIdentifier = Regex {
-            ZeroOrMore(.digit)
+            ZeroOrMore(asciiDigit)
             CharacterClass(
                 .anyOf("-"),
                 ("a"..."z"),
@@ -74,13 +75,11 @@ public struct SemanticVersioningDecoder: Sendable {
         let buildIdentifier = Regex {
             ChoiceOf {
                 alphanumericIdentifier
-                OneOrMore(.digit)
+                OneOrMore(asciiDigit)
             }
         }
         let dotSeparatedBuildIdentifiers = Regex {
-            OneOrMore {
-                buildIdentifier
-            }
+            buildIdentifier
             ZeroOrMore {
                 Regex {
                     "."

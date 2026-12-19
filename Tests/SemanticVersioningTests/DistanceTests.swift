@@ -66,4 +66,12 @@ struct DistanceTests {
         let distance = currentVersion.distance(to: newVersion)
         #expect(distance == nil)
     }
+
+    @Test
+    func downgrade() {
+        let current = SemanticVersion(major: 2, minor: 3, patch: 4)
+        #expect(current.distance(to: SemanticVersion(major: 1, minor: 0, patch: 0)) == .major(-1))
+        #expect(current.distance(to: SemanticVersion(major: 2, minor: 1, patch: 0)) == .minor(-2))
+        #expect(current.distance(to: SemanticVersion(major: 2, minor: 3, patch: 1)) == .patch(-3))
+    }
 }

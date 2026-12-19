@@ -34,6 +34,15 @@ public struct PreRelease: Sendable {
     public var identifiers: [Substring]
 }
 
+extension SemanticVersion: Equatable {
+    public static func == (lhs: SemanticVersion, rhs: SemanticVersion) -> Bool {
+        lhs.major == rhs.major &&
+        lhs.minor == rhs.minor &&
+        lhs.patch == rhs.patch &&
+        lhs.preRelease == rhs.preRelease
+    }
+}
+
 extension SemanticVersion: Comparable {
     public static func < (lhs: SemanticVersion, rhs: SemanticVersion) -> Bool {
         if lhs.major != rhs.major {
@@ -60,12 +69,7 @@ extension PreRelease: Comparable {
     public static func < (lhs: PreRelease, rhs: PreRelease) -> Bool {
         let lhsIDs = lhs.identifiers
         let rhsIDs = rhs.identifiers
-        if lhsIDs.count < rhsIDs.count { // 1.0.0-alpha < 1.0.0-alpha.1
-            return true
-        }
-        for i in rhsIDs.indices {
-            let lhsID = lhsIDs[i]
-            let rhsID = rhsIDs[i]
+        for (lhsID, rhsID) in zip(lhsIDs, rhsIDs) {
             let lhsIntID = Int(lhsID)
             let rhsIntID = Int(rhsID)
             switch (lhsIntID, rhsIntID) {
@@ -77,15 +81,17 @@ extension PreRelease: Comparable {
                 return false
             case (.some(let lhsIntID), .some(let rhsIntID)):
                 // 1.0.0-1 < 1.0.0-2
-                return lhsIntID < rhsIntID
+                if lhsIntID != rhsIntID {
+                    return lhsIntID < rhsIntID
+                }
             case (.none, .none):
                 // 1.0.0-alpha < 1.0.0-beta
-                if lhsID < rhsID {
-                    return true
+                if lhsID != rhsID {
+                    return lhsID < rhsID
                 }
             }
         }
-        return false
+        return lhsIDs.count < rhsIDs.count // 1.0.0-alpha < 1.0.0-alpha.1
     }
 }
 

@@ -128,5 +128,63 @@ struct SemanticVersionTests {
             try decoder.decode(from: invalidVersion)
         })
     }
+
+    @Test
+    func testPreReleaseComparisonEdgeCases() {
+        // 1.0.0-beta > 1.0.0-alpha.1 (must compare identifiers left-to-right before count)
+        let beta = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "beta")
+        let alpha1 = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "alpha.1")
+        #expect(alpha1 < beta)
+        #expect(!(beta < alpha1))
+
+        // 1.0.0-1.1 < 1.0.0-1.2 (equal numeric identifiers must continue to next identifier)
+        let num1_1 = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "1.1")
+        let num1_2 = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "1.2")
+        #expect(num1_1 < num1_2)
+        #expect(!(num1_2 < num1_1))
+
+        // 1.0.0-beta.1 > 1.0.0-alpha.2 (string lhs > rhs must stop and return false)
+        let beta1 = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "beta.1")
+        let alpha2 = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "alpha.2")
+        #expect(alpha2 < beta1)
+        #expect(!(beta1 < alpha2))
+
+        // 1.0.0-1 < 1.0.0-alpha (numeric < alphanumeric)
+        let num1 = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "1")
+        let alpha = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "alpha")
+        #expect(num1 < alpha)
+        #expect(!(alpha < num1))
+
+        // Equal pre-releases are not less than each other
+        #expect(!(alpha < alpha))
+    }
+
+    @Test
+    func testBuildMetadataIgnoredInEqualityAndPrecedence() {
+        let v1 = SemanticVersion(major: 1, minor: 0, patch: 0, build: "build1")
+        let v2 = SemanticVersion(major: 1, minor: 0, patch: 0, build: "build2")
+        let v3 = SemanticVersion(major: 1, minor: 0, patch: 0)
+        #expect(v1 == v2)
+        #expect(v1 == v3)
+        #expect(!(v1 < v2))
+        #expect(!(v2 < v1))
+
+        let pre1 = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "alpha", build: "001")
+        let pre2 = SemanticVersion(major: 1, minor: 0, patch: 0, preRelease: "alpha", build: "002")
+        #expect(pre1 == pre2)
+        #expect(!(pre1 < pre2))
+        #expect(!(pre2 < pre1))
+    }
+
+    @Test
+    func testEncoder() {
+        let encoder = SemanticVersioningEncoder()
+        #expect(encoder.encode(SemanticVersion(major: 1, minor: 2, patch: 3)) == "1.2.3")
+        #expect(encoder.encode(SemanticVersion(major: 1, minor: 2, patch: 3, preRelease: "alpha.1")) == "1.2.3-alpha.1")
+        #expect(encoder.encode(SemanticVersion(major: 1, minor: 2, patch: 3, build: "20130313")) == "1.2.3+20130313")
+        #expect(encoder.encode(SemanticVersion(major: 1, minor: 2, patch: 3, preRelease: "beta", build: "exp.sha")) == "1.2.3-beta+exp.sha")
+        // Empty preRelease / build should not emit trailing "-" or "+"
+        #expect(encoder.encode(SemanticVersion(major: 1, minor: 2, patch: 3, preRelease: "", build: "")) == "1.2.3")
+    }
 }
 

@@ -9,10 +9,10 @@ public struct SemanticVersioningEncoder: Sendable {
             semanticVersion.patch
         ].map({ String($0) }).joined(separator: ".")
         value += versionCore
-        if let preRelease = semanticVersion.preRelease {
+        if let preRelease = semanticVersion.preRelease, !preRelease.identifiers.isEmpty {
             value += "-" + preRelease.identifiers.joined(separator: ".")
         }
-        if let build = semanticVersion.build {
+        if let build = semanticVersion.build, !build.isEmpty {
             value += "+" + build
         }
         return value
